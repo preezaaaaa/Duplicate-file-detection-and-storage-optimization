@@ -6,8 +6,13 @@
 #include <stdexcept>
 #include <memory>
 #include <array>
+#include <system_error>
 
 #include <openssl/evp.h>
+
+// ============================================================================
+// Person 4 (Deep Diver) Implementations
+// ============================================================================
 
 // Function to calculate SHA-256 hash of a complete file
 std::string calculateDeepHash(const std::filesystem::path& filePath)
@@ -83,6 +88,7 @@ std::string calculateDeepHash(const std::filesystem::path& filePath)
     // Step 8: Return final hash
     return result.str();
 }
+
 // Function to read the complete contents of a file
 bool readFile(const std::filesystem::path& filePath,
               std::vector<unsigned char>& data,
