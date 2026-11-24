@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Duplicate File Detection & Storage Optimizer</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #6366f1;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --sky: #0ea5e9;
+      --rose: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(99, 102, 241, 0.12), transparent 35%),
+        radial-gradient(circle at 90% 15%, rgba(14, 165, 233, 0.12), transparent 35%),
+        radial-gradient(circle at 50% 90%, rgba(236, 72, 153, 0.08), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 36px 20px 60px;
+    }
+
+    .container { max-width: 960px; margin: 0 auto; }
+
+    header { text-align: center; margin-bottom: 32px; }
+
+    .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #e0e7ff, #e0f2fe);
+      color: #4338ca;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #4f46e5, #0ea5e9, #ec4899);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    header p { color: var(--muted); font-size: 1rem; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+      margin-bottom: 24px;
+    }
+
+    .step-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: white;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .picker-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+    .path-box {
+      flex: 1;
+      min-width: 240px;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 1.5px dashed #cbd5e1;
+      background: #f8fafc;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .path-box::placeholder { color: var(--muted); }
+
+    .path-box.selected,
+    .path-box:focus {
+      border-style: solid;
+      border-color: #a5b4fc;
+      background: #eef2ff;
+      color: #312e81;
+      font-weight: 600;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 20px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+    }
+
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; }
+    .btn-scan { background: linear-gradient(135deg, #0ea5e9, #10b981); color: white; }
+
+    .btn-delete { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .btn-delete:hover:not(:disabled) { background: #ef4444; color: white; }
+
+    .btn-quarantine { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+    .btn-quarantine:hover:not(:disabled) { background: #f59e0b; color: white; }
+
+    .btn-symlink { background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; }
+    .btn-symlink:hover:not(:disabled) { background: #0ea5e9; color: white; }
+
+    .btn-export { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+    .btn-export:hover:not(:disabled) { background: #10b981; color: white; }
+
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 0.82rem;
+      border-radius: 9px;
+    }
+
+    .hidden { display: none; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      padding: 20px;
+      border-radius: 16px;
+      color: white;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    .stat-1 { background: linear-gradient(135deg, #6366f1, #818cf8); }
+    .stat-2 { background: linear-gradient(135deg, #0ea5e9, #38bdf8); }
+    .stat-3 { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+    .stat-4 { background: linear-gradient(135deg, #10b981, #34d399); }
+
+    .stat-label { font-size: 0.85rem; opacity: 0.9; margin-bottom: 6px; }
+    .stat-value { font-size: 1.6rem; font-weight: 800; }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .group-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+      background: #fcfdff;
+    }
+
+    .group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    .hash-tag {
+      font-family: Consolas, monospace;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+    }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 0;
+      font-size: 0.92rem;
+      word-break: break-all;
+    }
+
+    .group-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .pill-orig { background: #dcfce7; color: #15803d; }
+    .pill-dup  { background: #fee2e2; color: #b91c1c; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1e293b;
+      color: white;
+      padding: 14px 20px;
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+      font-size: 0.92rem;
+      max-width: 380px;
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: all 0.25s ease;
+      pointer-events: none;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .empty-state { text-align: center; padding: 32px 16px; color: var(--muted); }
+    .empty-state h3 { color: var(--emerald); margin-bottom: 6px; font-size: 1.25rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">Storage Optimization Suite</div>
+      <h1>Duplicate File Detector</h1>
+      <p>Select a folder, scan for identical files, and reclaim your disk space safely.</p>
+    </header>
+
+    <!-- STEP 1: SELECT FOLDER & SCAN -->
+    <div class="card">
+      <div class="step-title">
+        <span class="step-num">1</span>
+        Select a Folder to Scan
+      </div>
+      <div class="picker-row">
+        <input type="text" id="folderPath" class="path-box" placeholder="Click 'Select Folder' or paste a folder path..." oninput="onPathInput()" />
+        <button id="btnSelect" class="btn-primary" onclick="selectFolder()">Select Folder</button>
+        <button id="btnScan" class="btn-scan" onclick="startScan()" disabled>Start Scan</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: RESULTS & OPTIMIZATION OPTIONS -->
+    <div id="resultsSection" class="hidden">
+      <div class="stats-grid">
+        <div class="stat-card stat-1">
+          <div class="stat-label">Total Files Scanned</div>
+          <div class="stat-value" id="statTotal">0</div>
+        </div>
+        <div class="stat-card stat-2">
+          <div class="stat-label">Duplicate Groups</div>
+          <div class="stat-value" id="statGroups">0</div>
+        </div>
+        <div class="stat-card stat-3">
+          <div class="stat-label">Duplicate Copies</div>
+          <div class="stat-value" id="statCopies">0</div>
+        </div>
+        <div class="stat-card stat-4">
+          <div class="stat-label">Reclaimable Space</div>
+          <div class="stat-value" id="statSpace">0 B</div>
+        </div>
+      </div>
+
+      <!-- BULK ACTIONS FOR ALL GROUPS -->
+      <div id="actionsCard" class="card">
+        <div class="step-title">
+          <span class="step-num">2</span>
+          Bulk Actions (Apply to All Groups)
+        </div>
+        <div class="actions-grid">
+          <button class="btn-delete" onclick="runAction('delete')">Delete All Duplicates</button>
+          <button class="btn-quarantine" onclick="runAction('quarantine')">Quarantine All</button>
+          <button class="btn-symlink" onclick="runAction('symlink')">Symlink All</button>
+          <button class="btn-export" onclick="runAction('export')">Export Report (.txt)</button>
+        </div>
+      </div>
+
+      <!-- PER-GROUP LIST & CONTROLS -->
+      <div class="card">
+        <div class="step-title">
+          <span class="step-num">3</span>
+          Detected Duplicate Groups (Or Choose Per Group)
+        </div>
+        <div id="groupsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let currentFolder = "";
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 4000);
+    }
+
+    function formatBytes(bytes) {
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let i = 0;
+      let val = bytes;
+      while (val >= 1024 && i < units.length - 1) {
+        val /= 1024;
+        i++;
+      }
+      return (i === 0 ? val : val.toFixed(2)) + " " + units[i];
+    }
+
+    function onPathInput() {
+      const box = document.getElementById("folderPath");
+      currentFolder = box.value.trim();
+      box.classList.toggle("selected", currentFolder.length > 0);
+      document.getElementById("btnScan").disabled = currentFolder.length === 0;
+    }
+
+    async function selectFolder() {
+      const btn = document.getElementById("btnSelect");
+      btn.disabled = true;
+      btn.textContent = "Opening Picker...";
+      try {
+        const res = await fetch("/api/select-folder");
+        const data = await res.json();
+        if (data.path) {
+          currentFolder = data.path;
+          const box = document.getElementById("folderPath");
+          box.value = currentFolder;
+          box.classList.add("selected");
+          document.getElementById("btnScan").disabled = false;
+          document.getElementById("resultsSection").classList.add("hidden");
+          showToast("Folder selected! Click 'Start Scan' to begin.");
+        } else {
+          showToast("No folder selected.");
+        }
+      } catch (e) {
+        showToast("Could not connect to the C++ backend.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Select Folder";
+      }
+    }
+
+    async function startScan() {
+      currentFolder = document.getElementById("folderPath").value.trim();
+      if (!currentFolder) return;
+      const btn = document.getElementById("btnScan");
+      btn.disabled = true;
+      btn.textContent = "Scanning...";
+      try {
+        const res = await fetch("/api/scan?path=" + encodeURIComponent(currentFolder), { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || "Invalid folder path.");
+          return;
+        }
+        renderResults(data);
+        showToast("Scan complete!");
+      } catch (e) {
+        showToast("Error during scan.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Start Scan";
+      }
+    }
+
+    function renderResults(data) {
+      document.getElementById("resultsSection").classList.remove("hidden");
+      document.getElementById("statTotal").textContent = data.totalFiles;
+      document.getElementById("statGroups").textContent = data.groups.length;
+      document.getElementById("statCopies").textContent = data.totalDuplicates;
+      document.getElementById("statSpace").textContent = formatBytes(data.reclaimableBytes);
+
+      const actionsCard = document.getElementById("actionsCard");
+      const list = document.getElementById("groupsList");
+      list.innerHTML = "";
+
+      if (data.groups.length === 0) {
+        actionsCard.classList.add("hidden");
+        list.innerHTML = `
+          <div class="empty-state">
+            <h3>All Clean!</h3>
+            <p>No duplicate files were found in this folder.</p>
+          </div>`;
+        return;
+      }
+
+      actionsCard.classList.remove("hidden");
+      data.groups.forEach((g, idx) => {
+        const div = document.createElement("div");
+        div.className = "group-card";
+        const filesHtml = g.files.map((f, i) => `
+          <div class="file-item">
+            <span class="pill ${i === 0 ? 'pill-orig' : 'pill-dup'}">
+              ${i === 0 ? 'Original' : 'Duplicate'}
+            </span>
+            <span>${f}</span>
+          </div>
+        `).join("");
+
+        div.innerHTML = `
+          <div class="group-header">
+            <strong>Group #${idx + 1} &middot; ${formatBytes(g.size)} each (${g.files.length} copies)</strong>
+            <span class="hash-tag">Hash: ${g.hash}</span>
+          </div>
+          ${filesHtml}
+          <div class="group-actions">
+            <button class="btn-delete btn-sm" onclick="runAction('delete', ${idx})">Delete Group Duplicates</button>
+            <button class="btn-quarantine btn-sm" onclick="runAction('quarantine', ${idx})">Quarantine Group</button>
+            <button class="btn-symlink btn-sm" onclick="runAction('symlink', ${idx})">Symlink Group</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function runAction(action, groupIndex = null) {
+      const scopeText = groupIndex !== null ? `Group #${groupIndex + 1}'s duplicate(s)` : "all duplicate copies";
+      const prompts = {
+        delete: `Permanently delete ${scopeText} (keeping the original)?`,
+        quarantine: `Move ${scopeText} into the 'quarantine' folder?`,
+        symlink: `Replace ${scopeText} with symbolic links to the original?`,
+        export: "Export the duplicate report to 'duplicate_report.txt'?"
+      };
+
+      if (!confirm(prompts[action])) return;
+
+      let url = "/api/action?type=" + action;
+      if (groupIndex !== null) {
+        url += "&group=" + groupIndex;
+      }
+
+      try {
+        const res = await fetch(url, { method: "POST" });
+        const data = await res.json();
+        showToast(data.message);
+        if (action !== "export") {
+          await startScan();
+        }
+      } catch (e) {
+        showToast("Action failed.");
+      }
+    }
+  </script>
+</body>
+</html>
